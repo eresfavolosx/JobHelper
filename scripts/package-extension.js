@@ -1,37 +1,19 @@
-import fs from 'fs';
-import path from 'path';
-import archiver from 'archiver';
-import { fileURLToPath } from 'url';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { zipSync } from 'fflate';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const outputDir = path.join(__dirname, '../public');
-const sourceDir = path.join(__dirname, '../src/extension');
-const outputFile = path.join(outputDir, 'extension.zip');
-
-// Ensure public directory exists
-if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
+const source = new URL('../src/extension/', import.meta.url);
+const output = new URL('../public/', import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL('manifest.json', source), 'utf8'));
+const names = new Set(['manifest.json', 'popup.js', manifest.action.default_popup, ...Object.values(manifest.icons)]);
+const entries = {};
+for (const name of names) {
+    if (!/^[a-zA-Z0-9_-]+[.](js|html|json|png)$/.test(name)) {
+        throw new Error('Unexpected extension entry ' + name);
+    }
+    entries[name] = readFileSync(new URL(name, source));
 }
-
-const output = fs.createWriteStream(outputFile);
-const archive = archiver('zip', {
-    zlib: { level: 9 } // Sets the compression level.
-});
-
-output.on('close', function () {
-    console.log(archive.pointer() + ' total bytes');
-    console.log('Extension has been zipped to public/extension.zip');
-});
-
-archive.on('error', function (err) {
-    throw err;
-});
-
-archive.pipe(output);
-archive.glob('**/*', {
-    cwd: sourceDir,
-    ignore: ['**/*.test.*', '**/__tests__/**', '*.b64']
-});
-archive.finalize();
+mkdirSync(output, { recursive: true });
+const zip = zipSync(entries, { level: 9, mtime: new Date(2000, 0, 1) });
+writeFileSync(fileURLToPath(new URL('extension.zip', output)), zip);
+console.log('Packaged', names.size, 'extension files');

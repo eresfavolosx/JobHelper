@@ -8,7 +8,7 @@
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.1_(Turbopack)-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![React 19](https://img.shields.io/badge/React-19.2-149ECA?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
 [![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com/)
-[![Tests](https://img.shields.io/badge/Tests-133_Passing_(35_Suites)-22c55e?style=for-the-badge&logo=node.js&logoColor=white)](#testing--quality-assurance)
+[![CI](https://github.com/eresfavolosx/JobHelper/actions/workflows/ci.yml/badge.svg)](https://github.com/eresfavolosx/JobHelper/actions/workflows/ci.yml)
 
 </div>
 
@@ -93,10 +93,10 @@ flowchart LR
 
 ## 🧪 Testing & Quality Assurance
 
-The repository includes **133 automated unit and integration tests across 35 suites** using Node's native test runner (`node --test`):
+The Node test runner discovers JavaScript tests under `src` and runs the MCP integration suite. CI verifies the packaged extension after building.
 
 ```bash
-npm test          # Runs all 133 unit & security tests across 11 test modules
+npm test          # Runs the application and MCP tests
 npm run lint      # Runs ESLint (React 19 strict hooks & Next.js core-web-vitals)
 npm run build     # Packages the Chrome Extension (.zip) and builds the Next.js production bundle
 ```
