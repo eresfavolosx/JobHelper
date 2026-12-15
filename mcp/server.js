@@ -515,22 +515,13 @@ async function handleToolCall(name, args) {
             const activeJobs = jobs.filter(j => j && j.status !== 'deleted');
             const now = Date.now();
 
-            const byStage = {
-                wishlist: 0,
-                applied: 0,
-                screening: 0,
-                interviewing: 0,
-                offer: 0,
-                accepted: 0,
-                rejected: 0,
-                archived: 0
-            };
+            const byStage = Object.fromEntries([...VALID_JOB_STATUSES].map(stage => [stage, 0]));
 
             const ghostAlerts = [];
             const followUpAlerts = [];
 
             for (const j of activeJobs) {
-                if (byStage[j.status] !== undefined) byStage[j.status]++;
+                if (VALID_JOB_STATUSES.has(j.status)) byStage[j.status]++;
 
                 // Calculate days since last update or application
                 const refTime = new Date(j.lastFollowUpAt || j.updatedAt || j.createdAt || j.dateAdded || now).getTime();

@@ -305,3 +305,24 @@ test('new MCP roles use date-based cycle membership and preserve On Hold', async
     await assert.rejects(instance.addJob({status:'invalid'}), /Invalid application status/);
     assert.equal((await instance.addJob({cycleId:'example'})).cycleId, 'example');
 });
+
+test('pipeline summary counts every supported stage and preserves nondeleted board totals', async t => {
+    const { db, handleToolCall } = await import('./server.js');
+    const stages = ['applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'on_hold', 'wishlist', 'archived', 'rejected', 'deleted'];
+    t.mock.method(db, 'fetchAllJobs', async () => stages.map(status => ({ status })));
+    const summary = await handleToolCall('novujobs_get_pipeline_summary', {});
+    assert.deepEqual(summary.pipelineStages, {
+        applied: 1, screening: 1, interviewing: 1, offer: 1, accepted: 1, on_hold: 2,
+        wishlist: 1, archived: 1, rejected: 1
+    });
+    assert.equal(summary.totalActiveApplications, 10);
+    assert.equal(Object.values(summary.pipelineStages).reduce((a, b) => a + b, 0), 10);
+});
+
+test('empty pipeline still includes On Hold at zero', async t => {
+    const { db, handleToolCall } = await import('./server.js');
+    t.mock.method(db, 'fetchAllJobs', async () => []);
+    const summary = await handleToolCall('novujobs_get_pipeline_summary', {});
+    assert.equal(summary.pipelineStages.on_hold, 0);
+    assert.equal(summary.totalActiveApplications, 0);
+});

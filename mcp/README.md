@@ -103,3 +103,7 @@ node test-mcp.mjs
 ```
 
 All JSON-RPC 2.0 handshake and ping-pong tests will run and report health status.
+
+## Reading the pipeline summary
+
+The summary includes all nondeleted cards, including Wishlist, Archived and On Hold. The legacy `totalActiveApplications` field is a board count. The application charts apply separate filters. Compare the summary with the raw board for the same account across all cycles.
