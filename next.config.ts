@@ -6,9 +6,8 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   env: {
-    // Build timestamp: used as the cutoff for one-time data migrations so they only
-    // repair records written by previously deployed code
-    NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
+    // Freeze the previous release cutoff. Rebuilding must never expand this legacy repair.
+    NEXT_PUBLIC_BUILD_TIME: '2026-12-12T16:57:59.216Z',
   },
 };
 

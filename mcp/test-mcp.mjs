@@ -274,3 +274,18 @@ test('NovuJobs MCP Server Protocol Test Suite', async (t) => {
         }
     });
 });
+
+test('a repeated known posting stops before the MCP write', async () => {
+    const { JobDatabase } = await import('./server.js');
+    const instance = new JobDatabase();
+    await instance.initPromise;
+    instance.db = null;
+    const posting = 'https://job-boards.greenhouse.io/example/jobs/790001';
+    instance.fetchAllJobs = async () => [{url: posting, status:'archived'}];
+    let writes = 0;
+    instance.restCreateJob = async (id, job) => { writes++; return job; };
+    await assert.rejects(instance.addJob({url:posting+'?ref=abc'}), {code:'DUPLICATE_REQUISITION'});
+    assert.equal(writes, 0);
+    await instance.addJob({url:posting+'2'});
+    assert.equal(writes, 1);
+});

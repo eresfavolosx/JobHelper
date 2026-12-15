@@ -1,5 +1,6 @@
 "use client";
 
+import { withoutArchivedRetries } from '@/lib/requisition';
 import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -80,7 +81,7 @@ export default function InsightsPage() {
     }, []);
 
     const cycles = useMemo(() => resolveCyclesFromJobs(rawJobs, storeCycles), [rawJobs, storeCycles]);
-    const jobs = useMemo(() => filterJobsByCycle(rawJobs, cycles, selectedCycleId), [rawJobs, cycles, selectedCycleId]);
+    const jobs = useMemo(() => withoutArchivedRetries(filterJobsByCycle(rawJobs, cycles, selectedCycleId)), [rawJobs, cycles, selectedCycleId]);
 
     const overview = useMemo(() => {
         const visible = jobs.filter(j => j && j.status !== 'archived');

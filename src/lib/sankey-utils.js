@@ -7,6 +7,7 @@
  *    across both Progressive Funnel ('funnel') and Direct Stage ('direct') modes.
  */
 
+import { withoutArchivedRetries } from './requisition.js';
 import { subDays } from 'date-fns';
 import { safeDate } from './utils.js';
 
@@ -67,7 +68,7 @@ export function filterJobsForSankey(jobs, options = {}) {
         ? String(companyFilter).trim().toLowerCase()
         : null;
 
-    return jobs.filter(job => {
+    return withoutArchivedRetries(jobs).filter(job => {
         if (!job || job.status === 'deleted') return false;
         if (normalizedCompany) {
             const comp = String(job.company || '').trim().toLowerCase();

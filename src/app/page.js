@@ -1,4 +1,5 @@
 "use client";
+import { withoutArchivedRetries } from '@/lib/requisition';
 import { useAppStore } from '@/lib/store';
 import { useUIStore } from '@/lib/uiStore';
 import { useAuth } from '@/lib/auth-context';
@@ -24,7 +25,7 @@ export default function Home() {
     const rawJobs = useAppStore(state => state.jobs);
     const cycles = useAppStore(state => state.cycles);
     const selectedCycleId = useAppStore(state => state.selectedCycleId);
-    const jobs = useMemo(() => filterJobsByCycle(rawJobs, cycles, selectedCycleId), [rawJobs, cycles, selectedCycleId]);
+    const jobs = useMemo(() => withoutArchivedRetries(filterJobsByCycle(rawJobs, cycles, selectedCycleId)), [rawJobs, cycles, selectedCycleId]);
     const openNewJobModal = useUIStore(state => state.openNewJobModal);
     const openGlobalSearch = useUIStore(state => state.openGlobalSearch);
     const setBoardFilters = useUIStore(state => state.setBoardFilters);

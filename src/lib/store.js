@@ -1,4 +1,5 @@
 import { cleanObject, sanitizeUrl, sanitizeCustomAiBaseUrl } from './utils.js';
+import { assertNewRequisition } from './requisition.js';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { doc, onSnapshot, collection, setDoc, deleteDoc, deleteField } from 'firebase/firestore';
@@ -960,6 +961,7 @@ export const useAppStore = create(
             },
 
             addJob: (job) => {
+                assertNewRequisition(get().jobs, job?.url);
                 // Enforce Firebase cost protection for free tier (max 25 active jobs)
                 const currentActiveJobs = get().jobs.filter(j => j?.status !== 'deleted' && j?.status !== 'archived');
                 const currentUser = auth?.currentUser;

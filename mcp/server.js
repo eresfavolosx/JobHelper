@@ -11,6 +11,7 @@
  * 2. Firestore REST API (via NOVUJOBS_USER_ID and optional FIREBASE_AUTH_TOKEN)
  */
 
+import { assertNewRequisition, requisitionKey } from './requisition.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -333,6 +334,9 @@ class JobDatabase {
     async addJob(jobData) {
         await this.initPromise;
         const safeUserId = assertValidUserId(USER_ID);
+        if (requisitionKey(jobData.url)) {
+            assertNewRequisition(await this.fetchAllJobs(), jobData.url);
+        }
         const docId = assertValidDocId(`job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`, 'jobId');
         const timestamp = new Date().toISOString();
         const status = VALID_JOB_STATUSES.has(jobData.status) ? jobData.status : 'applied';

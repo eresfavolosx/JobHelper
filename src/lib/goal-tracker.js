@@ -4,6 +4,8 @@
  * (daily, weekly, monthly, milestone total) and computes pace indicators.
  */
 
+import { withoutArchivedRetries } from './requisition.js';
+
 export const CADENCE_OPTIONS = [
     { value: 'weekly', label: 'Weekly', defaultTarget: 10, helper: 'Applications per week (Mon - Sun)' },
     { value: 'monthly', label: 'Monthly', defaultTarget: 40, helper: 'Applications per calendar month' },
@@ -328,7 +330,7 @@ export function calculateGoalProgress(jobs = [], goal = DEFAULT_GOAL, now = new 
     }
 
     // Only submitted applications count (wishlist, deleted, and archived bookmarks do not)
-    const validJobs = (jobs || []).filter(isSubmittedApplication);
+    const validJobs = withoutArchivedRetries((jobs || []).filter(isSubmittedApplication));
 
     const cycleJobs = [];
     const todayJobs = [];

@@ -131,3 +131,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. To load the
 ## Check an application attachment
 
 [Compare two local PDFs](https://jobhelper.novu.works/attachment-check) before attaching a résumé or letter. Choose the independently approved copy for the requisition and the candidate file. The page computes SHA-256 locally, makes no upload and clears the result on file changes. A match verifies file identity only. Verify the role, content, permission and receipt separately.
+
+### Duplicate application checks
+
+The board and bundled MCP server check direct Greenhouse, Lever and Ashby posting IDs when creating a new card. Review an existing match across stages before proceeding. Shared careers pages and identical titles alone do not identify a requisition. The check uses the records available to that client. Concurrent clients can still race, so use one writer per posting and reopen the board after saving.
+
+Goals, dashboard and pipeline analytics ignore an archived Applied retry when the same direct posting has a retained submission in the same search cycle within ten minutes. Both cards remain searchable. The cycle selector and board count records, including archives. A tracked submission still needs an employer acknowledgment.
