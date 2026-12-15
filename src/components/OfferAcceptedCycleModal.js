@@ -212,7 +212,7 @@ export default function OfferAcceptedCycleModal() {
                             </div>
                             <div style={{ padding: '8px 4px', borderRadius: '8px', background: 'var(--bg-card)' }}>
                                 <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--accent-primary)' }}>
-                                    {stats.screening + stats.interviewing + stats.offers}
+                                    {stats.interviews}
                                 </div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                                     Interviews ({stats.interviewRate}%)

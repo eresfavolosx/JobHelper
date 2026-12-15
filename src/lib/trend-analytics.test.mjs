@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeMetricsTrendAnalysis, TREND_WINDOW_OPTIONS } from './trend-analytics.js';
 import { calculatePipelineStats } from './sankey-utils.js';
+import { calculateCycleStats } from './cycle-utils.js';
 import { computeBenchmarkAnalytics } from './benchmark-analytics.js';
 import { calculateGoalProgress, parseJobDate, resolveAppliedAtForStatusChange } from './goal-tracker.js';
 
@@ -34,6 +35,8 @@ describe('trend-analytics — Recent Metrics Trend & Momentum Engine', () => {
             [stats.appliedCount, stats.screeningCount, stats.interviewCount, stats.offerCount]
         ]) assert.deepEqual(counts, [4, 3, 2, 1]);
         assert.equal(pipeline.rates.interviewRate, 50);
+        const cycle = calculateCycleStats({ startedAt: appliedAt }, jobs.slice(0, 7));
+        assert.deepEqual([cycle.applied, cycle.interviews, cycle.interviewRate, cycle.offers], [4, 2, 50, 1]);
         assert.equal(stats.callbackSampleCount, 1, 'editing a card is not a screening event');
         assert.equal(trends.weeklySeries.at(-1).applied, 4);
         assert.equal(benchmark.weeklyTrends.at(-1).applied, 4);

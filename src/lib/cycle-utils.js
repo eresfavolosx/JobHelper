@@ -9,6 +9,7 @@
  */
 
 import { safeDate } from './utils.js';
+import { calculatePipelineStats } from './sankey-utils.js';
 
 /**
  * Generates a unique cycle ID
@@ -276,49 +277,25 @@ export function filterJobsByCycle(jobs = [], cycles = [], selectedCycleId = 'act
  * Calculates metrics and health summary for a cycle
  */
 export function calculateCycleStats(cycle, jobs = []) {
-    const cycleJobs = Array.isArray(jobs) ? jobs : [];
-    let applied = 0;
-    let screening = 0;
-    let interviewing = 0;
-    let offers = 0;
-    let accepted = 0;
-    let rejected = 0;
-    let wishlist = 0;
-
-    for (const job of cycleJobs) {
-        const status = job.status || 'wishlist';
-        if (status === 'wishlist') wishlist++;
-        else applied++;
-
-        if (status === 'screening') screening++;
-        if (status === 'interviewing') interviewing++;
-        if (status === 'offer') offers++;
-        if (status === 'accepted') {
-            offers++;
-            accepted++;
-        }
-        if (status === 'rejected') rejected++;
-    }
+    const pipeline = calculatePipelineStats(jobs);
 
     const startMs = safeDate(cycle?.startedAt).getTime();
     const endMs = cycle?.endedAt ? safeDate(cycle.endedAt).getTime() : Date.now();
     const durationDays = isNaN(startMs) ? 0 : Math.max(1, Math.floor((endMs - startMs) / (1000 * 60 * 60 * 24)));
 
-    const interviewRate = applied > 0 ? Math.round(((screening + interviewing + offers) / applied) * 1000) / 10 : 0;
-    const offerRate = applied > 0 ? Math.round((offers / applied) * 1000) / 10 : 0;
-
     return {
-        totalJobs: cycleJobs.length,
-        wishlist,
-        applied,
-        screening,
-        interviewing,
-        offers,
-        accepted,
-        rejected,
+        totalJobs: pipeline.totalTracked,
+        wishlist: pipeline.wishlistActiveCount,
+        applied: pipeline.totalApplied,
+        screening: pipeline.screeningActiveCount,
+        interviewing: pipeline.interviewActiveCount,
+        interviews: pipeline.interviewReachedCount,
+        offers: pipeline.offerReachedCount,
+        accepted: pipeline.acceptedCount,
+        rejected: pipeline.rejectedTotalCount,
         durationDays,
-        interviewRate,
-        offerRate,
+        interviewRate: pipeline.rates.interviewRate,
+        offerRate: pipeline.rates.offerRate,
         isCompleted: cycle?.status === 'completed',
         acceptedCompany: cycle?.acceptedCompany || null,
         acceptedRole: cycle?.acceptedRole || null

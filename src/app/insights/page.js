@@ -1,7 +1,6 @@
 "use client";
 
 import { withoutArchivedRetries } from '@/lib/requisition';
-import { calculatePipelineStats } from '@/lib/sankey-utils';
 import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -94,17 +93,7 @@ export default function InsightsPage() {
             }, new Date().toISOString());
             cycle = { startedAt: earliest, endedAt: null, status: 'active' };
         }
-        const pipeline = calculatePipelineStats(jobs);
-        return {
-            durationDays: calculateCycleStats(cycle, visible).durationDays,
-            applied: pipeline.totalApplied,
-            wishlist: pipeline.wishlistActiveCount,
-            interviews: pipeline.interviewReachedCount,
-            interviewRate: pipeline.rates.interviewRate,
-            offers: pipeline.offerReachedCount,
-            offerRate: pipeline.rates.offerRate,
-            rejected: pipeline.rejectedTotalCount
-        };
+        return calculateCycleStats(cycle, jobs);
     }, [jobs, cycles, selectedCycleId]);
 
     if (!mounted || loading) {

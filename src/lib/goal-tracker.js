@@ -103,7 +103,7 @@ export function resolveAppliedAtForStatusChange(existingJob, newStatus, nowIso) 
  * Determines whether a job represents a submitted application that should count
  * towards goals and application history.
  * - wishlist / deleted jobs never count
- * - archived jobs only count if they were archived from a pipeline stage
+ * - archived jobs count when dated as applied or archived from a pipeline stage
  *   (archiving a wishlist bookmark is not an application)
  */
 export function isSubmittedApplication(job) {
