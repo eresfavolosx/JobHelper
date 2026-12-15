@@ -56,6 +56,20 @@ test('repeat save fails before a local card is created, separate requisition suc
     assert.equal(useAppStore.getState().jobs.length,2);
 });
 
+test('editing a URL cannot merge two postings or prevent maintenance of legacy retries', () => {
+    const other = {...row, id: '3', url: url + '9'};
+    const jobs = [row, retry, other];
+    useAppStore.setState({jobs, cycles: [], currentUserId: 'fixture'});
+    const { updateJob } = useAppStore.getState();
+    assert.throws(() => updateJob('3', {url: retry.url, status: 'accepted'}), {code: 'DUPLICATE_REQUISITION'});
+    assert.equal(useAppStore.getState().jobs, jobs);
+    assert.equal(useAppStore.getState().cycles.length, 0);
+    updateJob('1', {url: retry.url, notes: 'Same posting, new tracking query'});
+    updateJob('3', {url: url + '8'});
+    assert.equal(useAppStore.getState().jobs[0].url, retry.url);
+    assert.equal(useAppStore.getState().jobs[2].url, url + '8');
+});
+
 
 test('unassigned cycles and a rejected bookmark cannot hide archived submissions', () => {
     const unknown = [{...row, cycleId: null}, {...retry, cycleId: null}];

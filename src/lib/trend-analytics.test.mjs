@@ -1,9 +1,53 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeMetricsTrendAnalysis, TREND_WINDOW_OPTIONS } from './trend-analytics.js';
+import { calculatePipelineStats } from './sankey-utils.js';
+import { computeBenchmarkAnalytics } from './benchmark-analytics.js';
+import { calculateGoalProgress, parseJobDate, resolveAppliedAtForStatusChange } from './goal-tracker.js';
 
 describe('trend-analytics — Recent Metrics Trend & Momentum Engine', () => {
     const fixedNow = '2026-11-11T12:00:00.000Z';
+
+    test('dated analytics agree on closed stages, retries, saved roles and invalid or future dates', () => {
+        const now = new Date(fixedNow);
+        const appliedAt = '2026-11-10T09:00:00Z';
+        const role = {url: 'https://boards.greenhouse.io/example/jobs/456', cycleId: 'fixture', appliedAt};
+        const jobs = [
+            {...role, status: 'rejected', previousStatus: 'interviewing', updatedAt: fixedNow},
+            {...role, status: 'archived', previousStatus: 'applied'},
+            {status: 'archived', previousStatus: 'offer', appliedAt},
+            {status: 'screening', appliedAt, screeningDate: fixedNow},
+            {status: 'applied', appliedAt: { seconds: Date.parse(appliedAt) / 1000 }},
+            {status: 'archived', previousStatus: 'wishlist', createdAt: appliedAt},
+            {status: 'rejected', previousStatus: 'wishlist', createdAt: appliedAt},
+            {status: 'applied', appliedAt: 'invalid', updatedAt: fixedNow},
+            {status: 'applied', updatedAt: fixedNow},
+            {status: 'applied', appliedAt: '2026-11-12T12:00:00Z'}
+        ];
+        const pipeline = calculatePipelineStats(jobs, {range: '30d', now});
+        const benchmark = computeBenchmarkAnalytics(jobs, {range: '30d', now});
+        const trends = computeMetricsTrendAnalysis(jobs, {windowId: '30d', now});
+        const stats = trends.recentStats;
+        for (const counts of [
+            [pipeline.totalApplied, pipeline.screeningReachedCount, pipeline.interviewReachedCount, pipeline.offerReachedCount],
+            [benchmark.totalApplied, benchmark.screeningCount, benchmark.interviewCount, benchmark.offerCount],
+            [stats.appliedCount, stats.screeningCount, stats.interviewCount, stats.offerCount]
+        ]) assert.deepEqual(counts, [4, 3, 2, 1]);
+        assert.equal(pipeline.rates.interviewRate, 50);
+        assert.equal(stats.callbackSampleCount, 1, 'editing a card is not a screening event');
+        assert.equal(trends.weeklySeries.at(-1).applied, 4);
+        assert.equal(benchmark.weeklyTrends.at(-1).applied, 4);
+        assert.equal(parseJobDate({appliedAt: '2026-11-10'}).getDate(), 10);
+    });
+
+    test('a rejected bookmark stays out of application counts on edits', () => {
+        const bookmark = {status: 'wishlist', createdAt: fixedNow};
+        assert.equal(resolveAppliedAtForStatusChange(bookmark, 'rejected', fixedNow), undefined);
+        const rejected = {...bookmark, status: 'rejected', previousStatus: 'wishlist'};
+        assert.equal(resolveAppliedAtForStatusChange(rejected, 'rejected', fixedNow), undefined);
+        assert.equal(resolveAppliedAtForStatusChange(rejected, 'applied', fixedNow), fixedNow);
+        assert.equal(calculateGoalProgress([rejected], {cadence: 'daily', target: 5}, new Date(fixedNow)).todayCount, 0);
+    });
 
     test('identifies improving screening, interview, early rejection, and response speed over last 14d vs prior 14d', () => {
         // Prior window (15..28 days ago: Oct 14 - Oct 28):

@@ -1,5 +1,5 @@
 import { cleanObject, sanitizeUrl, sanitizeCustomAiBaseUrl } from './utils.js';
-import { assertNewRequisition } from './requisition.js';
+import { assertNewRequisition, requisitionKey } from './requisition.js';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { doc, onSnapshot, collection, setDoc, deleteDoc, deleteField } from 'firebase/firestore';
@@ -1048,6 +1048,11 @@ export const useAppStore = create(
             },
             updateJob: (id, updates) => {
                 const existingJob = get().jobs.find(j => j?.id === id);
+                // Let users maintain historical duplicate cards without creating
+                // new collisions when pasting a posting URL into a different card.
+                if (updates?.url && requisitionKey(updates.url) !== requisitionKey(existingJob?.url)) {
+                    assertNewRequisition(get().jobs, updates.url);
+                }
                 const previousJob = existingJob ? { ...existingJob } : null;
                 const nowIso = new Date().toISOString();
                 const resolvedAppliedAt = updates?.status && !updates.appliedAt

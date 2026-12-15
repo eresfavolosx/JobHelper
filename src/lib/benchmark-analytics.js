@@ -11,7 +11,9 @@
  */
 
 import { subDays, startOfWeek, format } from 'date-fns';
-import { safeDate } from './utils.js';
+import { parseJobDate, parseRecordedDate } from './goal-tracker.js';
+import { classifyJobProgression } from './sankey-utils.js';
+import { withoutArchivedRetries } from './requisition.js';
 
 export const INDUSTRY_BENCHMARK_PROFILES = {
     tech_general: {
@@ -91,11 +93,7 @@ export const TRENDS_TIME_RANGES = [
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 export function parseDateSafe(val) {
-    if (!val) return new Date();
-    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
-        return safeDate(val.trim() + 'T12:00:00');
-    }
-    return safeDate(val);
+    return parseRecordedDate(val) ?? new Date(NaN);
 }
 
 /**
@@ -178,14 +176,11 @@ export function computeBenchmarkAnalytics(jobs, options = {}) {
     }
 
     // 1. Filter jobs by time horizon
-    const validJobs = jobs.filter(job => {
+    const validJobs = withoutArchivedRetries(jobs).filter(job => {
         if (!job || job.status === 'deleted') return false;
         if (cutoffMs !== null) {
-            const rawDate = job.appliedAt || job.dateAdded || job.createdAt || job.updatedAt;
-            if (rawDate) {
-                const d = parseDateSafe(rawDate);
-                if (!isNaN(d.getTime()) && d.getTime() < cutoffMs) return false;
-            }
+            const date = parseJobDate(job);
+            if (!date || date.getTime() < cutoffMs || date > now) return false;
         }
         return true;
     });
@@ -217,35 +212,10 @@ export function computeBenchmarkAnalytics(jobs, options = {}) {
     const weeklyBuckets = {};
 
     for (const job of validJobs) {
-        const status = job.status || 'applied';
-        const isWishlist = status === 'wishlist';
-
-        if (!isWishlist) {
-            totalApplied++;
-        }
-
-        const reachedScreening = Boolean(
-            status === 'screening' ||
-            status === 'interviewing' ||
-            status === 'offer' ||
-            status === 'accepted' ||
-            (job.previousStatus && ['screening', 'interviewing', 'offer'].includes(job.previousStatus)) ||
-            (Array.isArray(job.interviews) && job.interviews.length > 0)
-        );
-
-        const reachedInterview = Boolean(
-            status === 'interviewing' ||
-            status === 'offer' ||
-            status === 'accepted' ||
-            (job.previousStatus && ['interviewing', 'offer'].includes(job.previousStatus)) ||
-            (Array.isArray(job.interviews) && job.interviews.length > 0)
-        );
-
-        const reachedOffer = Boolean(
-            status === 'offer' ||
-            status === 'accepted' ||
-            job.offerDate
-        );
+        const { isSubmitted, reachedScreening, reachedInterview, reachedOffer } = classifyJobProgression(job);
+        if (!isSubmitted) continue;
+        const status = job.status;
+        totalApplied++;
 
         if (reachedScreening) screeningCount++;
         if (reachedInterview) interviewCount++;
@@ -254,29 +224,28 @@ export function computeBenchmarkAnalytics(jobs, options = {}) {
         if (status === 'rejected') rejectedCount++;
 
         const isTerminal = status === 'accepted' || status === 'rejected' || status === 'archived';
-        if (!isTerminal && !isWishlist) {
+        if (!isTerminal) {
             activeInFlightCount++;
         }
 
         // Cycle duration calculation
-        const startDate = job.appliedAt || job.dateAdded || job.createdAt;
-        if (startDate) {
-            const startMs = parseDateSafe(startDate).getTime();
+        const startDate = parseJobDate(job);
+        if (startDate && startDate <= now) {
+            const startMs = startDate.getTime();
             if (isTerminal) {
-                const endDate = job.resolvedAt || job.rejectedAt || job.acceptedDate || job.updatedAt || now;
+                const endDate = job.resolvedAt || job.rejectedAt || job.acceptedDate || job.archivedAt;
                 const endMs = parseDateSafe(endDate).getTime();
-                if (endMs >= startMs) {
+                if (endMs >= startMs && endMs <= now.getTime()) {
                     const days = Math.max(1, Math.round((endMs - startMs) / ONE_DAY_MS));
                     totalCycleDays += days;
                     cycleCount++;
                 }
             }
 
-            // Callback time (applied to screening or first interview)
-            if (reachedScreening && (job.screeningDate || job.updatedAt)) {
-                const callbackDate = job.screeningDate || job.updatedAt;
-                const cbMs = parseDateSafe(callbackDate).getTime();
-                if (cbMs >= startMs) {
+            // A later note edit or follow-up is not evidence of a screen.
+            if (reachedScreening && job.screeningDate) {
+                const cbMs = parseDateSafe(job.screeningDate).getTime();
+                if (cbMs >= startMs && cbMs <= now.getTime()) {
                     const cbDays = Math.max(1, Math.round((cbMs - startMs) / ONE_DAY_MS));
                     totalCallbackDays += cbDays;
                     callbackCount++;
@@ -284,24 +253,22 @@ export function computeBenchmarkAnalytics(jobs, options = {}) {
             }
 
             // Weekly Bucket grouping
-            if (!isWishlist) {
-                const weekStart = startOfWeek(parseDateSafe(startDate), { weekStartsOn: 1 });
-                const weekKey = format(weekStart, 'yyyy-MM-dd');
-                if (!weeklyBuckets[weekKey]) {
-                    weeklyBuckets[weekKey] = {
-                        weekKey,
-                        weekLabel: format(weekStart, 'MMM d'),
-                        applied: 0,
-                        screened: 0,
-                        interviewed: 0,
-                        offered: 0
-                    };
-                }
-                weeklyBuckets[weekKey].applied++;
-                if (reachedScreening) weeklyBuckets[weekKey].screened++;
-                if (reachedInterview) weeklyBuckets[weekKey].interviewed++;
-                if (reachedOffer) weeklyBuckets[weekKey].offered++;
+            const weekStart = startOfWeek(startDate, { weekStartsOn: 1 });
+            const weekKey = format(weekStart, 'yyyy-MM-dd');
+            if (!weeklyBuckets[weekKey]) {
+                weeklyBuckets[weekKey] = {
+                    weekKey,
+                    weekLabel: format(weekStart, 'MMM d'),
+                    applied: 0,
+                    screened: 0,
+                    interviewed: 0,
+                    offered: 0
+                };
             }
+            weeklyBuckets[weekKey].applied++;
+            if (reachedScreening) weeklyBuckets[weekKey].screened++;
+            if (reachedInterview) weeklyBuckets[weekKey].interviewed++;
+            if (reachedOffer) weeklyBuckets[weekKey].offered++;
         }
 
         // Source breakdown
@@ -309,7 +276,7 @@ export function computeBenchmarkAnalytics(jobs, options = {}) {
         if (!sourceBuckets[sourceName]) {
             sourceBuckets[sourceName] = { source: sourceName, applied: 0, interviews: 0, offers: 0 };
         }
-        if (!isWishlist) sourceBuckets[sourceName].applied++;
+        sourceBuckets[sourceName].applied++;
         if (reachedInterview) sourceBuckets[sourceName].interviews++;
         if (reachedOffer) sourceBuckets[sourceName].offers++;
 
@@ -318,7 +285,7 @@ export function computeBenchmarkAnalytics(jobs, options = {}) {
         if (!arrangementBuckets[arrName]) {
             arrangementBuckets[arrName] = { arrangement: arrName, applied: 0, interviews: 0, offers: 0 };
         }
-        if (!isWishlist) arrangementBuckets[arrName].applied++;
+        arrangementBuckets[arrName].applied++;
         if (reachedInterview) arrangementBuckets[arrName].interviews++;
         if (reachedOffer) arrangementBuckets[arrName].offers++;
     }

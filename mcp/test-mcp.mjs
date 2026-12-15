@@ -217,6 +217,7 @@ test('NovuJobs MCP Server Protocol Test Suite', async (t) => {
                     status: 200,
                     json: async () => ({
                         name: 'projects/jobhelper-c3cd7/databases/(default)/documents/users/test_user_123/jobs/job_single_1',
+                        updateTime: '2026-11-02T00:00:00.000001Z',
                         fields: {
                             company: { stringValue: 'OpenAI' },
                             role: { stringValue: 'Engineer' },
@@ -263,6 +264,8 @@ test('NovuJobs MCP Server Protocol Test Suite', async (t) => {
 
             const patchCall = calls.find(c => c.method === 'PATCH');
             assert.ok(patchCall, 'Expected PATCH request');
+            assert.equal(new URL(patchCall.url).searchParams.get('currentDocument.updateTime'), '2026-11-02T00:00:00.000001Z');
+            assert.equal(calls.filter(c => c.method === 'GET').length, 2, 'Use the same snapshot for ordering and the write');
             assert.ok(patchCall.url.includes('updateMask.fieldPaths=lastInteraction'));
             const patchBody = JSON.parse(patchCall.body);
             const followUpValues = patchBody.fields.followUps.arrayValue.values;
@@ -273,6 +276,69 @@ test('NovuJobs MCP Server Protocol Test Suite', async (t) => {
             global.fetch = originalFetch;
         }
     });
+});
+
+test('MCP edits refuse missing, deleted, unversioned and concurrently changed jobs without an upsert', async t => {
+    const { handleToolCall } = await import('./server.js');
+    const edits = [];
+    let state = 'missing';
+    const version = '2026-02-01T09:00:00.010203Z';
+    t.mock.method(global, 'fetch', async (url, options) => {
+        if (options.method === 'PATCH') {
+            edits.push({ url: new URL(url), fields: JSON.parse(options.body).fields });
+            return new Response('', { status: 409 });
+        }
+        if (state === 'missing') return new Response('', { status: 404 });
+        return Response.json({
+            name: 'jobs/fixture', updateTime: state === 'unversioned' ? undefined : version,
+            fields: { id: { stringValue: 'stale-field' }, status: { stringValue: state } }
+        });
+    });
+    const change = () => handleToolCall('novujobs_update_job', {jobId: 'fixture', status: 'rejected'});
+    for (const input of ['missing', 'deleted', 'unversioned']) {
+        state = input;
+        await assert.rejects(change(), /missing|deleted|version unavailable/i);
+    }
+    assert.equal(edits.length, 0);
+    state = 'interviewing';
+    await assert.rejects(change(), /changed or disappeared/);
+    assert.equal(edits.length, 1);
+    assert.equal(edits[0].url.searchParams.get('currentDocument.updateTime'), version);
+    assert.equal(edits[0].fields.previousStatus.stringValue, 'interviewing');
+    assert.equal(edits[0].fields.appliedAt, undefined);
+});
+
+test('Admin edits use an existing snapshot version and preserve tracking dates across stage changes', async () => {
+    const { JobDatabase } = await import('./server.js');
+    const instance = new JobDatabase();
+    await instance.initPromise;
+    const version = { seconds: 42, nanoseconds: 1000 };
+    let row = { status: 'wishlist' };
+    const edits = [];
+    instance.db = {
+        collection() { return this; },
+        doc() { return this; },
+        async get() { return { exists: true, id: 'fixture', data: () => row, updateTime: version }; },
+        async update(data, precondition) {
+            assert.equal(precondition.lastUpdateTime, version);
+            edits.push(data);
+            row = { ...row, ...data };
+        }
+    };
+    const setStatus = status => instance.updateJob('fixture', { status });
+    const applied = await setStatus('applied');
+    assert.equal(applied.previousStatus, 'wishlist');
+    assert.equal(applied.appliedAt, applied.updatedAt);
+    await setStatus('screening');
+    await setStatus('archived');
+    assert.equal(row.previousStatus, 'screening');
+    assert.equal(row.archivedAt, row.updatedAt);
+    await setStatus('archived');
+    assert.equal(row.previousStatus, 'screening');
+    await setStatus('interviewing');
+    assert.equal(row.archivedAt, null);
+    assert.equal(row.appliedAt, applied.appliedAt);
+    assert.ok(edits.slice(1).every(edit => !('appliedAt' in edit)));
 });
 
 test('a repeated known posting stops before the MCP write', async () => {

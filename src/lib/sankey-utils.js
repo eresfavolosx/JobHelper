@@ -9,7 +9,7 @@
 
 import { withoutArchivedRetries } from './requisition.js';
 import { subDays } from 'date-fns';
-import { safeDate } from './utils.js';
+import { isSubmittedApplication, parseJobDate } from './goal-tracker.js';
 
 export const SANKEY_STAGE_META = {
     tracked: { label: 'Tracked Opportunities', lines: ['Tracked', 'Opportunities'], shortLabel: 'Tracked', color: '#6366f1' },
@@ -77,13 +77,8 @@ export function filterJobsForSankey(jobs, options = {}) {
             if (comp !== normalizedCompany) return false;
         }
         if (cutoffMs !== null) {
-            const rawDate = job.appliedAt || job.dateAdded || job.createdAt || job.updatedAt;
-            if (rawDate) {
-                const d = safeDate(rawDate);
-                if (!isNaN(d.getTime()) && d.getTime() < cutoffMs) {
-                    return false;
-                }
-            }
+            const d = parseJobDate(job);
+            if (!d || d.getTime() < cutoffMs || d > now) return false;
         }
         return true;
     });
@@ -110,14 +105,8 @@ export function filterJobsForSankey(jobs, options = {}) {
 export function classifyJobProgression(job) {
     const status = job?.status || 'wishlist';
     const prev = job?.previousStatus || null;
-    const hasAppliedAt = Boolean(job?.appliedAt);
-
-    // Determine if the job never left the wishlist track
-    const isWishlistOnly =
-        status === 'wishlist' ||
-        ((status === 'archived' || status === 'rejected') && prev === 'wishlist' && !hasAppliedAt);
-
-    const isSubmitted = !isWishlistOnly;
+    const isSubmitted = isSubmittedApplication(job);
+    const isWishlistOnly = !isSubmitted;
 
     // Determine highest stage reached for submitted applications
     const reachedOffer =
@@ -125,14 +114,16 @@ export function classifyJobProgression(job) {
             status === 'offer' ||
             status === 'accepted' ||
             prev === 'offer' ||
-            prev === 'accepted'
+            prev === 'accepted' ||
+            Boolean(job.offerDate)
         );
 
     const reachedInterview =
         reachedOffer ||
         (isSubmitted && (
             status === 'interviewing' ||
-            prev === 'interviewing'
+            prev === 'interviewing' ||
+            (Array.isArray(job.interviews) && job.interviews.length > 0)
         ));
 
     const reachedScreening =

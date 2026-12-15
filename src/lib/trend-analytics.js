@@ -1,5 +1,8 @@
 import { startOfWeek, addWeeks, format, isValid } from 'date-fns';
 import { safeDate } from './utils.js';
+import { isSubmittedApplication, parseJobDate, parseRecordedDate } from './goal-tracker.js';
+import { classifyJobProgression } from './sankey-utils.js';
+import { withoutArchivedRetries } from './requisition.js';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -13,53 +16,11 @@ function round1(val) {
     return Math.round(val * 10) / 10;
 }
 
-function classifyJobOutcome(job) {
-    const status = job?.status || 'applied';
-    const isWishlist = status === 'wishlist';
-
-    const reachedScreening = Boolean(
-        status === 'screening' ||
-        status === 'interviewing' ||
-        status === 'offer' ||
-        status === 'accepted' ||
-        (job?.previousStatus && ['screening', 'interviewing', 'offer'].includes(job.previousStatus)) ||
-        (Array.isArray(job?.interviews) && job.interviews.length > 0)
-    );
-
-    const reachedInterview = Boolean(
-        status === 'interviewing' ||
-        status === 'offer' ||
-        status === 'accepted' ||
-        (job?.previousStatus && ['interviewing', 'offer'].includes(job.previousStatus)) ||
-        (Array.isArray(job?.interviews) && job.interviews.length > 0)
-    );
-
-    const reachedOffer = Boolean(
-        status === 'offer' ||
-        status === 'accepted' ||
-        job?.offerDate
-    );
-
-    const isEarlyRejected = status === 'rejected' && !reachedScreening;
-
-    return {
-        isWishlist,
-        reachedScreening,
-        reachedInterview,
-        reachedOffer,
-        isEarlyRejected
-    };
-}
-
 function getJobTimestampMs(job) {
-    const raw = job?.appliedAt || job?.dateAdded || job?.createdAt;
-    if (!raw) return NaN;
-    const d = safeDate(raw);
-    const ms = d.getTime();
-    return isNaN(ms) ? NaN : ms;
+    return parseJobDate(job)?.getTime() ?? NaN;
 }
 
-function summarizeCohort(jobs = []) {
+function summarizeCohort(jobs, nowMs) {
     let appliedCount = 0;
     let screeningCount = 0;
     let interviewCount = 0;
@@ -69,20 +30,18 @@ function summarizeCohort(jobs = []) {
     let callbackSampleCount = 0;
 
     for (const job of jobs) {
-        if (!job || job.status === 'deleted') continue;
-        const outcome = classifyJobOutcome(job);
-        if (outcome.isWishlist) continue;
+        const outcome = classifyJobProgression(job);
 
         appliedCount++;
         if (outcome.reachedScreening) screeningCount++;
         if (outcome.reachedInterview) interviewCount++;
         if (outcome.reachedOffer) offerCount++;
-        if (outcome.isEarlyRejected) earlyRejectedCount++;
+        if (outcome.funnelCategory === 'rejected_early') earlyRejectedCount++;
 
-        if (outcome.reachedScreening && (job.screeningDate || job.updatedAt)) {
+        if (outcome.reachedScreening && job.screeningDate) {
             const startMs = getJobTimestampMs(job);
-            const cbMs = safeDate(job.screeningDate || job.updatedAt).getTime();
-            if (!isNaN(startMs) && !isNaN(cbMs) && cbMs >= startMs) {
+            const cbMs = parseRecordedDate(job.screeningDate)?.getTime();
+            if (cbMs >= startMs && cbMs <= nowMs) {
                 const days = Math.max(1, Math.round((cbMs - startMs) / ONE_DAY_MS));
                 callbackTotalDays += days;
                 callbackSampleCount++;
@@ -188,7 +147,7 @@ function buildWeeklySeries(validSubmittedJobs = [], nowDate = new Date(), maxWee
 
     const datedJobs = validSubmittedJobs
         .map(job => ({ job, ms: getJobTimestampMs(job) }))
-        .filter(item => !isNaN(item.ms))
+        .filter(item => item.ms <= nowDate.getTime())
         .sort((a, b) => a.ms - b.ms);
 
     if (datedJobs.length === 0) return [];
@@ -224,7 +183,7 @@ function buildWeeklySeries(validSubmittedJobs = [], nowDate = new Date(), maxWee
     }
 
     return Array.from(bucketMap.values()).map(bucket => {
-        const summary = summarizeCohort(bucket.jobs);
+        const summary = summarizeCohort(bucket.jobs, nowDate.getTime());
         return {
             weekKey: bucket.weekKey,
             weekLabel: bucket.weekLabel,
@@ -303,7 +262,7 @@ export function computeMetricsTrendAnalysis(jobs = [], options = {}) {
     const priorStartMs = nowMs - 2 * windowOption.days * ONE_DAY_MS;
 
     const submittedJobs = Array.isArray(jobs)
-        ? jobs.filter(j => j && j.status !== 'deleted' && j.status !== 'wishlist')
+        ? withoutArchivedRetries(jobs).filter(isSubmittedApplication)
         : [];
 
     const recentJobs = [];
@@ -319,8 +278,8 @@ export function computeMetricsTrendAnalysis(jobs = [], options = {}) {
         }
     }
 
-    const recentStats = summarizeCohort(recentJobs);
-    const priorStats = summarizeCohort(priorJobs);
+    const recentStats = summarizeCohort(recentJobs, nowMs);
+    const priorStats = summarizeCohort(priorJobs, nowMs);
     const weeklySeries = buildWeeklySeries(submittedJobs, nowDate, options.maxWeeks || 8);
 
     const metrics = [
@@ -396,8 +355,8 @@ export function computeMetricsTrendAnalysis(jobs = [], options = {}) {
         }),
         evaluateMetricTrend({
             id: 'callback_speed',
-            label: 'Avg Response Time',
-            description: 'Days from applying to first response (faster is better)',
+            label: 'Avg Time to Screen',
+            description: 'Days from application to a recorded screening date',
             unit: 'd',
             higherIsBetter: false,
             recentValue: recentStats.avgCallbackDays,

@@ -231,6 +231,9 @@ class JobDatabase {
     constructor() {
         this.admin = null;
         this.db = null;
+        // Associate versions with the exact snapshots used to derive updates.
+        // These are internal preconditions, never job fields or tool output.
+        this.versions = new WeakMap();
         this.initPromise = this.init();
     }
 
@@ -259,7 +262,7 @@ class JobDatabase {
         const safeUserId = assertValidUserId(USER_ID);
         if (this.db) {
             const snapshot = await this.db.collection('users').doc(safeUserId).collection('jobs').get();
-            return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
         }
 
         // Firestore REST API fallback
@@ -272,7 +275,10 @@ class JobDatabase {
         const safeJobId = assertValidDocId(jobId, 'jobId');
         if (this.db) {
             const docSnap = await this.db.collection('users').doc(safeUserId).collection('jobs').doc(safeJobId).get();
-            return docSnap.exists ? { id: docSnap.id, ...docSnap.data() } : null;
+            if (!docSnap.exists) return null;
+            const job = { ...docSnap.data(), id: docSnap.id };
+            this.versions.set(job, docSnap.updateTime);
+            return job;
         }
         return this.restFetchJobById(safeJobId);
     }
@@ -295,7 +301,9 @@ class JobDatabase {
             throw new Error(`Firestore REST API returned ${res.status}: ${text}`);
         }
         const data = await res.json();
-        return this.parseRestDocument(data);
+        const job = this.parseRestDocument(data);
+        this.versions.set(job, data.updateTime);
+        return job;
     }
 
     async restFetchJobs() {
@@ -372,19 +380,36 @@ class JobDatabase {
         return this.restCreateJob(docId, cleanJob);
     }
 
-    async updateJob(jobId, updates) {
+    async updateJob(jobId, updates, snapshot) {
         await this.initPromise;
         const safeUserId = assertValidUserId(USER_ID);
         const safeJobId = assertValidDocId(jobId, 'jobId');
-        const nextUpdates = { ...updates, updatedAt: new Date().toISOString() };
+        const current = snapshot ?? await this.fetchJobById(safeJobId);
+        if (!current || current.id !== safeJobId || current.status === 'deleted') {
+            throw new Error('Job missing or deleted. Refresh the board before updating.');
+        }
+        const version = this.versions.get(current);
+        if (!version) throw new Error('Job version unavailable. Refresh the board before updating.');
+        const now = new Date().toISOString();
+        const nextUpdates = { ...updates, updatedAt: now };
+        if (updates.status && updates.status !== current.status) {
+            const from = current.status === 'archived' ? current.previousStatus : current.status;
+            if (VALID_JOB_STATUSES.has(from)) nextUpdates.previousStatus = from;
+            if (updates.status === 'archived') nextUpdates.archivedAt = now;
+            else if (current.status === 'archived') nextUpdates.archivedAt = null;
+            if (from === 'wishlist' && !current.appliedAt &&
+                !['wishlist', 'archived', 'rejected'].includes(updates.status)) {
+                nextUpdates.appliedAt = now;
+            }
+        }
         if (this.db) {
-            await this.db.collection('users').doc(safeUserId).collection('jobs').doc(safeJobId).set(nextUpdates, { merge: true });
-            const updated = await this.db.collection('users').doc(safeUserId).collection('jobs').doc(safeJobId).get();
-            return { id: updated.id, ...updated.data() };
+            const ref = this.db.collection('users').doc(safeUserId).collection('jobs').doc(safeJobId);
+            await ref.update(nextUpdates, { lastUpdateTime: version });
+            return { ...current, ...nextUpdates };
         }
 
         // REST API update
-        return this.restPatchJob(safeJobId, nextUpdates);
+        return this.restPatchJob(safeJobId, nextUpdates, version);
     }
 
     async restCreateJob(docId, job) {
@@ -408,11 +433,11 @@ class JobDatabase {
         return job;
     }
 
-    async restPatchJob(jobId, updates) {
+    async restPatchJob(jobId, updates, version) {
         const safeUserId = assertValidUserId(USER_ID);
         const safeJobId = assertValidDocId(jobId, 'jobId');
         const mask = Object.keys(updates).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
-        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(PROJECT_ID)}/databases/(default)/documents/users/${encodeURIComponent(safeUserId)}/jobs/${encodeURIComponent(safeJobId)}?${mask}`;
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(PROJECT_ID)}/databases/(default)/documents/users/${encodeURIComponent(safeUserId)}/jobs/${encodeURIComponent(safeJobId)}?${mask}&currentDocument.updateTime=${encodeURIComponent(version)}`;
         const fields = this.formatRestFields(updates);
         const headers = { 'Content-Type': 'application/json' };
         if (AUTH_TOKEN) headers['Authorization'] = `Bearer ${AUTH_TOKEN}`;
@@ -423,6 +448,9 @@ class JobDatabase {
             body: JSON.stringify({ fields })
         });
 
+        if ([404, 409, 412].includes(res.status)) {
+            throw new Error('Job changed or disappeared. Refresh the board and review before retrying.');
+        }
         if (!res.ok) {
             const text = await res.text();
             throw new Error(`Failed to update job: ${text}`);
@@ -459,7 +487,7 @@ class JobDatabase {
         const nameParts = (doc.name || '').split('/');
         const id = nameParts[nameParts.length - 1];
         const fields = doc.fields || {};
-        return { id, ...this.parseRestFields(fields) };
+        return { ...this.parseRestFields(fields), id };
     }
 
     formatRestValue(val) {
@@ -671,7 +699,7 @@ async function handleToolCall(name, args) {
                 lastFollowUpAt: todayStr,
                 lastInteraction: todayStr,
                 updatedAt: todayStr
-            });
+            }, job);
 
             return {
                 success: true,

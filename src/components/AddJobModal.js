@@ -941,7 +941,7 @@ function AddJobModalDialog({ onClose, initialData = {} }) {
                     </div>
 
                     {submitError && (
-                        <div style={{ color: '#ef4444', fontSize: '0.85rem', marginTop: '6px' }}>
+                        <div role="alert" style={{ color: '#ef4444', fontSize: '0.85rem', marginTop: '6px' }}>
                             {submitError}
                         </div>
                     )}

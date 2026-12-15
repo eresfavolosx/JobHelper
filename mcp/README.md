@@ -91,6 +91,8 @@ You can now use your custom GPT on any device!
 | `novujobs_update_job` | Change stage status or edit job fields | `jobId` (required), `status`, `notes`, etc. |
 | `novujobs_log_follow_up` | Record outreach to recruiter & reset ghost alert | `jobId` (required), `channel`, `note` |
 
+Edits and follow-ups read the current card and require its Firestore version to match at write time. Missing or deleted cards cannot be updated. On conflict, refresh the card and reconcile its history before retrying. Moving a saved listing to Applied records the application date. Later stage changes preserve that date and record the previous stage.
+
 ---
 
 ## 🧪 Testing the MCP Server

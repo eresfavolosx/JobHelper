@@ -145,9 +145,9 @@ function WeeklyTrendTooltip({ active, payload, label, chartMode }) {
             )}
             {chartMode === 'speed' && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', color: 'var(--text-secondary)' }}>
-                    <span>Avg Response Time:</span>
+                    <span>Avg Time to Screen:</span>
                     <strong style={{ color: '#f59e0b' }}>
-                        {week.avgCallbackDays !== null ? `${week.avgCallbackDays}d` : 'No callbacks'}
+                        {week.avgCallbackDays !== null ? `${week.avgCallbackDays}d` : 'No recorded screen dates'}
                     </strong>
                 </div>
             )}

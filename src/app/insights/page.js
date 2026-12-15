@@ -1,6 +1,7 @@
 "use client";
 
 import { withoutArchivedRetries } from '@/lib/requisition';
+import { calculatePipelineStats } from '@/lib/sankey-utils';
 import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -93,14 +94,22 @@ export default function InsightsPage() {
             }, new Date().toISOString());
             cycle = { startedAt: earliest, endedAt: null, status: 'active' };
         }
-        return calculateCycleStats(cycle, visible);
+        const pipeline = calculatePipelineStats(jobs);
+        return {
+            durationDays: calculateCycleStats(cycle, visible).durationDays,
+            applied: pipeline.totalApplied,
+            wishlist: pipeline.wishlistActiveCount,
+            interviews: pipeline.interviewReachedCount,
+            interviewRate: pipeline.rates.interviewRate,
+            offers: pipeline.offerReachedCount,
+            offerRate: pipeline.rates.offerRate,
+            rejected: pipeline.rejectedTotalCount
+        };
     }, [jobs, cycles, selectedCycleId]);
 
     if (!mounted || loading) {
         return <InsightsSkeleton />;
     }
-
-    const interviews = overview.screening + overview.interviewing + overview.offers;
 
     return (
         <div className="insights-page">
@@ -170,7 +179,7 @@ export default function InsightsPage() {
                                 icon={MessageSquare}
                                 label="Interview rate"
                                 value={`${overview.interviewRate}%`}
-                                hint={`${interviews} reached screening+`}
+                                hint={`${overview.interviews} reached interview or later`}
                                 color="var(--warning)"
                             />
                             <KpiCard

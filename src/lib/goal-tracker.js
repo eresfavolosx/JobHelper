@@ -43,12 +43,20 @@ export function getApplicationGoal(profile) {
 export function parseJobDate(job) {
     if (!job) return null;
     const raw = job.appliedAt || job.createdAt || job.dateAdded;
+    return parseRecordedDate(raw);
+}
+
+// Missing or invalid source dates must not become today's activity.
+export function parseRecordedDate(raw) {
     if (!raw) return null;
-    if (typeof raw === 'object' && typeof raw.toDate === 'function') {
-        const d = raw.toDate();
-        return isNaN(d.getTime()) ? null : d;
-    }
-    const d = new Date(raw);
+    let d;
+    if (typeof raw.toDate === 'function') d = raw.toDate();
+    else if (typeof raw.seconds === 'number') d = new Date(raw.seconds * 1000);
+    else if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+        // Keep a date-only entry on its local calendar day, including west of UTC.
+        d = new Date(raw.trim() + 'T00:00:00');
+    } else if (raw instanceof Date || typeof raw === 'number' || typeof raw === 'string') d = new Date(raw);
+    else return null;
     return isNaN(d.getTime()) ? null : d;
 }
 
@@ -75,8 +83,12 @@ export function resolveAppliedAtForStatusChange(existingJob, newStatus, nowIso) 
         : (existingJob?.status || 'wishlist');
 
     if (priorStatus === 'wishlist') {
+        if (newStatus === 'rejected' || existingJob?.appliedAt) return undefined;
         // Genuine new application submitted now
         return nowIso;
+    }
+    if (existingJob?.status === 'rejected' && existingJob.previousStatus === 'wishlist' && !existingJob.appliedAt) {
+        return newStatus === 'rejected' ? undefined : nowIso;
     }
 
     // Pipeline stage change: keep the original application date untouched
@@ -100,6 +112,7 @@ export function isSubmittedApplication(job) {
     if (status === 'wishlist' || status === 'deleted') return false;
     if (status === 'rejected' && job.previousStatus === 'wishlist' && !job.appliedAt) return false;
     if (status === 'archived') {
+        if (job.appliedAt) return true;
         const prior = job.previousStatus || 'wishlist';
         return prior !== 'wishlist' && prior !== 'archived' && prior !== 'deleted';
     }
