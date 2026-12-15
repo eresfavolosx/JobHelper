@@ -127,3 +127,7 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser. To load the companion Chrome Extension locally, navigate to `chrome://extensions`, enable **Developer Mode**, click **Load Unpacked**, and select `src/extension`.
+
+## Check an application attachment
+
+[Compare two local PDFs](https://jobhelper.novu.works/attachment-check) before attaching a résumé or letter. Choose the independently approved copy for the requisition and the candidate file. The page computes SHA-256 locally, makes no upload and clears the result on file changes. A match verifies file identity only. Verify the role, content, permission and receipt separately.
