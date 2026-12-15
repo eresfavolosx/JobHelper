@@ -65,7 +65,8 @@
         ]
       }
     ],
-    "cleanUrls": true
+    "cleanUrls": true,
+    "trailingSlash": false
   },
   "firestore": {
     "database": "(default)",
