@@ -108,6 +108,14 @@ test('Agent Mode & Automation Bridge Test Suite', async (t) => {
                     createdAt: '2026-11-02T12:00:00Z'
                 },
                 {
+                    id: 'job-on-hold',
+                    role: 'Platform Architect',
+                    company: 'Cloudflare',
+                    status: 'on_hold',
+                    location: 'Remote',
+                    createdAt: '2026-11-03T12:00:00Z'
+                },
+                {
                     id: 'job-3',
                     role: 'Software Engineer',
                     company: 'Old Co',
@@ -145,15 +153,16 @@ test('Agent Mode & Automation Bridge Test Suite', async (t) => {
         assert.equal(snapshot.agentMode, true);
         assert.equal(snapshot.route, '/kanban');
         assert.equal(snapshot.user.email, 'agent@novu.works');
-        assert.equal(snapshot.stats.totalJobs, 3);
-        assert.equal(snapshot.stats.activeJobs, 2); // job-3 is deleted
+        assert.equal(snapshot.stats.totalJobs, 4);
+        assert.equal(snapshot.stats.activeJobs, 3); // job-3 is deleted
         assert.equal(snapshot.stats.byStage.interviewing, 1);
         assert.equal(snapshot.stats.byStage.applied, 1);
+        assert.equal(snapshot.stats.byStage.on_hold, 1);
         assert.equal(snapshot.stats.byStage.wishlist, 0);
         assert.equal(snapshot.ui.isJobModalOpen, true);
         assert.equal(snapshot.ui.editingJobId, 'job-1');
         assert.equal(snapshot.ui.boardFilters.searchQuery, 'Anthropic');
-        assert.equal(snapshot.jobs.length, 3);
+        assert.equal(snapshot.jobs.length, 4);
         assert.equal(snapshot.jobs[0].company, 'Anthropic');
     });
 
@@ -185,6 +194,7 @@ test('Agent Mode & Automation Bridge Test Suite', async (t) => {
 
         // Dynamic selector functions
         assert.equal(AGENT_SELECTORS.kanbanColumn('applied'), '[data-agent-column="applied"]');
+        assert.equal(AGENT_SELECTORS.kanbanColumn('on_hold'), '[data-agent-column="on_hold"]');
         assert.equal(AGENT_SELECTORS.jobCard('job-99'), '[data-agent-job-id="job-99"]');
         assert.equal(AGENT_SELECTORS.jobCardEditButton('job-99'), '[data-agent-job-id="job-99"] [data-agent-action="edit-job"]');
         assert.equal(AGENT_SELECTORS.columnAddButton('screening'), '[data-agent-column="screening"] [data-agent-action="column-add-job"]');
@@ -196,8 +206,11 @@ test('Agent Mode & Automation Bridge Test Suite', async (t) => {
         assert.equal(STAGES.includes('interviewing'), true);
         assert.equal(STAGES.includes('offer'), true);
         assert.equal(STAGES.includes('accepted'), true);
+        assert.equal(STAGES.includes('on_hold'), true);
         assert.equal(STAGES.includes('rejected'), true);
         assert.equal(STAGES.includes('archived'), true);
         assert.equal(STAGES.includes('deleted'), true);
+        assert.equal(STAGES.indexOf('on_hold'), STAGES.indexOf('accepted') + 1);
+        assert.ok(STAGES.indexOf('on_hold') < STAGES.indexOf('rejected'));
     });
 });

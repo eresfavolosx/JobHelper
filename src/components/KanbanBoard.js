@@ -27,6 +27,7 @@ const COLUMNS = [
     { id: 'interviewing', title: 'Interviewing', dot: '#D4A373' },
     { id: 'offer', title: 'Offer', dot: '#10b981' },
     { id: 'accepted', title: 'Accepted', dot: '#22c55e' },
+    { id: 'on_hold', title: 'On Hold', dot: '#f59e0b' },
     { id: 'rejected', title: 'Rejected', dot: '#ef4444' },
     { id: 'archived', title: 'Archived', dot: '#94a3b8', isArchive: true },
     { id: 'deleted', title: 'Deleted', dot: '#ef4444', isTrash: true },

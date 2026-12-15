@@ -55,3 +55,22 @@ test('repeat save fails before a local card is created, separate requisition suc
     useAppStore.getState().addJob({...row,url:url+'7'});
     assert.equal(useAppStore.getState().jobs.length,2);
 });
+
+
+test('unassigned cycles and a rejected bookmark cannot hide archived submissions', () => {
+    const unknown = [{...row, cycleId: null}, {...retry, cycleId: null}];
+    assert.deepEqual(withoutArchivedRetries(unknown),unknown);
+    const saved = {...row, status:'rejected', previousStatus:'wishlist', createdAt:row.appliedAt, appliedAt:null};
+    assert.deepEqual(withoutArchivedRetries([saved,retry]),[saved,retry]);
+    assert.equal(calculateGoalProgress([saved,retry],{cadence:'daily',target:5},now).todayJobs[0].id, retry.id);
+});
+
+test('old placeholder cycles fall back to dates only if the cycle does not exist', async () => {
+    const {filterJobsByCycle} = await import('./cycle-utils.js');
+    const placeholder = {...row,cycleId:'cycle_1'};
+    const cycles = [{cycleNumber:1,id:'old',startedAt:'2026-01-01',endedAt:'2026-02-01',status:'completed'},
+                    {cycleNumber:2,id:'current',startedAt:'2026-02-02',status:'active'}];
+    assert.equal(filterJobsByCycle([placeholder],cycles,'active').length,1);
+    cycles[0].id = 'cycle_1';
+    assert.equal(filterJobsByCycle([placeholder],cycles,'active').length,0);
+});

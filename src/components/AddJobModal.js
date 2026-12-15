@@ -513,6 +513,7 @@ function AddJobModalDialog({ onClose, initialData = {} }) {
                                     <option value="interviewing">Interviewing</option>
                                     <option value="offer">Offer</option>
                                     <option value="accepted">Accepted</option>
+                                    <option value="on_hold">On Hold</option>
                                     <option value="rejected">Rejected</option>
                                     <option value="archived">Archived</option>
                                 </select>

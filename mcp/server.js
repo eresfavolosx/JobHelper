@@ -24,7 +24,7 @@ const AUTH_TOKEN = process.env.NOVUJOBS_AUTH_TOKEN || process.env.FIREBASE_AUTH_
 
 const VALID_DOC_ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const VALID_JOB_STATUSES = new Set([
-    'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected', 'archived'
+    'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected', 'archived'
 ]);
 
 function assertValidDocId(value, label = 'jobId') {
@@ -82,8 +82,8 @@ const TOOLS = [
             properties: {
                 status: {
                     type: 'string',
-                    description: 'Filter by stage: wishlist, applied, screening, interviewing, offer, accepted, rejected, archived, or all',
-                    enum: ['all', 'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected', 'archived']
+                    description: 'Filter by stage: wishlist, applied, screening, interviewing, offer, accepted, on_hold, rejected, archived, or all',
+                    enum: ['all', 'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected', 'archived']
                 },
                 limit: {
                     type: 'integer',
@@ -137,7 +137,7 @@ const TOOLS = [
                 status: {
                     type: 'string',
                     description: 'Initial pipeline stage (default: "applied")',
-                    enum: ['wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected']
+                    enum: ['wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected']
                 },
                 salary: {
                     type: 'string',
@@ -175,8 +175,8 @@ const TOOLS = [
                 },
                 status: {
                     type: 'string',
-                    description: 'New stage: wishlist, applied, screening, interviewing, offer, accepted, rejected, archived',
-                    enum: ['wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected', 'archived']
+                    description: 'New stage: wishlist, applied, screening, interviewing, offer, accepted, on_hold, rejected, archived',
+                    enum: ['wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected', 'archived']
                 },
                 description: {
                     type: 'string',
@@ -339,7 +339,8 @@ class JobDatabase {
         }
         const docId = assertValidDocId(`job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`, 'jobId');
         const timestamp = new Date().toISOString();
-        const status = VALID_JOB_STATUSES.has(jobData.status) ? jobData.status : 'applied';
+        const status = jobData.status === undefined ? 'applied' : jobData.status;
+        if (!VALID_JOB_STATUSES.has(status)) throw new Error('Invalid application status.');
         const cycleNumber = Number.isInteger(jobData.cycleNumber) && jobData.cycleNumber >= 1 && jobData.cycleNumber <= 10000
             ? jobData.cycleNumber
             : 1;
@@ -353,8 +354,8 @@ class JobDatabase {
             url: sanitizeJobUrl(jobData.url),
             description: String(jobData.description || '').slice(0, 200000),
             notes: String(jobData.notes || '').slice(0, 10000),
-            cycleId: String(jobData.cycleId || 'cycle_1').slice(0, 100),
-            cycleNumber,
+            // Without an explicit cycle, let the board resolve membership by date.
+            ...(jobData.cycleId ? { cycleId: String(jobData.cycleId).slice(0, 100), cycleNumber } : {}),
             ...(status !== 'wishlist' && status !== 'archived' ? { appliedAt: timestamp } : {}),
             createdAt: timestamp,
             dateAdded: timestamp,

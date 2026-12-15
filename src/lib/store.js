@@ -225,11 +225,11 @@ const JOB_STRING_LIMITS = {
 };
 
 const VALID_JOB_STATUSES = new Set([
-    'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected', 'archived', 'deleted'
+    'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected', 'archived', 'deleted'
 ]);
 
 const VALID_PREVIOUS_STATUSES = new Set([
-    'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected', 'archived'
+    'wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected', 'archived'
 ]);
 
 const VALID_AI_PROVIDERS = new Set(['gemini', 'claude', 'openai', 'custom']);

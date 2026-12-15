@@ -239,8 +239,9 @@ export function filterJobsByCycle(jobs = [], cycles = [], selectedCycleId = 'act
     const cycleEndMs = targetCycle.endedAt ? safeDate(targetCycle.endedAt).getTime() : Infinity;
 
     return validJobs.filter(job => {
-        // Direct cycleId match
-        if (job.cycleId) {
+        // Older connector builds used a placeholder even when no such cycle existed.
+        const legacyPlaceholder = job.cycleId === 'cycle_1' && !resolvedCycles.some(c => c.id === 'cycle_1');
+        if (job.cycleId && !legacyPlaceholder) {
             return job.cycleId === targetCycleId;
         }
 

@@ -7,6 +7,7 @@ export const STAGE_LABELS = {
     interviewing: 'Interviewing',
     offer: 'Offer',
     accepted: 'Accepted',
+    on_hold: 'On Hold',
     rejected: 'Rejected',
     archived: 'Archived',
     deleted: 'Deleted'

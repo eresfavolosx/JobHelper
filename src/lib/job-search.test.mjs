@@ -146,6 +146,34 @@ describe('Multi-Parameter Job Search & Facet Engine', () => {
         assert.equal(facets.stages.screening, 1);
     });
 
+    it('supports On Hold ("on_hold") stage filtering, facets, and excludes paused roles from urgent followup', () => {
+        assert.equal(STAGE_LABELS.on_hold, 'On Hold');
+
+        const onHoldJob = {
+            id: 'on-hold-1',
+            role: 'Staff Platform Engineer',
+            company: 'Cloudflare',
+            location: 'Remote',
+            status: 'on_hold',
+            updatedAt: '2026-10-05T12:00:00Z'
+        };
+
+        const matchStage = evaluateJobMatch(onHoldJob, { stageFilter: 'on_hold' });
+        assert.equal(matchStage.matches, true);
+
+        const matchWrongStage = evaluateJobMatch(onHoldJob, { stageFilter: 'rejected' });
+        assert.equal(matchWrongStage.matches, false);
+
+        const matchFollowup = evaluateJobMatch(onHoldJob, {
+            quickFilter: 'followup',
+            nowMs: new Date('2026-10-21T12:00:00Z').getTime()
+        });
+        assert.equal(matchFollowup.matches, false, 'On Hold roles should not trigger urgent followup');
+
+        const facets = extractJobFacets([...SAMPLE_JOBS, onHoldJob]);
+        assert.equal(facets.stages.on_hold, 1);
+    });
+
     it('matches spacing/punctuation variants ("open works" <-> "OpenWorks", "Open-Works", "OpenWork")', () => {
         const openWorksJob = {
             id: 'ow-1',

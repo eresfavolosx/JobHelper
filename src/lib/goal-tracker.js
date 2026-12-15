@@ -98,6 +98,7 @@ export function isSubmittedApplication(job) {
     if (!job) return false;
     const status = job.status || 'wishlist';
     if (status === 'wishlist' || status === 'deleted') return false;
+    if (status === 'rejected' && job.previousStatus === 'wishlist' && !job.appliedAt) return false;
     if (status === 'archived') {
         const prior = job.previousStatus || 'wishlist';
         return prior !== 'wishlist' && prior !== 'archived' && prior !== 'deleted';

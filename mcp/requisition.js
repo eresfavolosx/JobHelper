@@ -35,7 +35,8 @@ export function withoutArchivedRetries(jobs) {
     const times = new Map();
     function key(job) {
         const id = requisitionKey(job.url);
-        return id && JSON.stringify([job.cycleId || null, id]);
+        if (!id || !job.cycleId) return null;
+        return JSON.stringify([job.cycleId, id]);
     }
     function submitted(job) {
         const t = job.appliedAt || job.createdAt || job.dateAdded;
@@ -43,6 +44,7 @@ export function withoutArchivedRetries(jobs) {
     }
     for (const job of jobs) {
         if (!job?.status || ['archived', 'wishlist', 'deleted'].includes(job.status)) continue;
+        if (job.status === 'rejected' && job.previousStatus === 'wishlist' && !job.appliedAt) continue;
         const k = key(job);
         if (!k) continue;
         if (!times.has(k)) times.set(k, []);

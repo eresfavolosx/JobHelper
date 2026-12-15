@@ -142,6 +142,28 @@ describe('utils', () => {
       assert.equal(sanitized.followUps[0].date, new Date(1700000010 * 1000).toISOString());
       assert.equal(sanitized.followUps[0].extraUnknownKey, undefined);
     });
+
+    it('preserves on_hold as a valid status and previousStatus', () => {
+      const sanitizedOnHold = sanitizeJobForFirestore({
+        id: 'job-on-hold-1',
+        company: 'Cloudflare',
+        role: 'Staff Engineer',
+        status: 'on_hold',
+        previousStatus: 'interviewing'
+      });
+      assert.equal(sanitizedOnHold.status, 'on_hold');
+      assert.equal(sanitizedOnHold.previousStatus, 'interviewing');
+
+      const sanitizedFromOnHold = sanitizeJobForFirestore({
+        id: 'job-on-hold-2',
+        company: 'Cloudflare',
+        role: 'Staff Engineer',
+        status: 'archived',
+        previousStatus: 'on_hold'
+      });
+      assert.equal(sanitizedFromOnHold.status, 'archived');
+      assert.equal(sanitizedFromOnHold.previousStatus, 'on_hold');
+    });
   });
 
   describe('sanitizeCustomAiBaseUrl & profile RBAC/resume sanitization', () => {

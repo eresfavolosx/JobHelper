@@ -74,6 +74,7 @@ export const STAGES = [
     'interviewing',
     'offer',
     'accepted',
+    'on_hold',
     'rejected',
     'archived',
     'deleted'

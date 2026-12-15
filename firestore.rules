@@ -76,7 +76,7 @@ service cloud.firestore {
     //   - title: string (optional, 0..200 chars)
     //   - location: string (optional, 0..200 chars)
     //   - status: string (required, in ['wishlist', 'applied', 'screening', 'interviewing',
-    //       'offer', 'accepted', 'rejected', 'archived', 'deleted'])
+    //       'offer', 'accepted', 'on_hold', 'rejected', 'archived', 'deleted'])
     //   - url: string (optional, 0..2048 chars)
     //   - link: string (optional, 0..2048 chars)
     //   - description: string (optional, 0..200000 chars)
@@ -92,7 +92,7 @@ service cloud.firestore {
     //   - deletedAt: string/timestamp/number/null (optional, <= 100 chars)
     //   - archivedAt: string/timestamp/number/null (optional, <= 100 chars)
     //   - previousStatus: string/null (optional, in ['wishlist', 'applied', 'screening',
-    //       'interviewing', 'offer', 'accepted', 'rejected', 'archived'])
+    //       'interviewing', 'offer', 'accepted', 'on_hold', 'rejected', 'archived'])
     //   - source: string (optional, 0..100 chars)
     //   - pubDate: string (optional, 0..100 chars)
     //   - tags: list<string> or null (optional, max 25 items, each 0..80 chars)
@@ -535,14 +535,14 @@ service cloud.firestore {
               data.status is string &&
               data.status in [
                 'wishlist', 'applied', 'screening', 'interviewing',
-                'offer', 'accepted', 'rejected', 'archived', 'deleted'
+                'offer', 'accepted', 'on_hold', 'rejected', 'archived', 'deleted'
               ]) &&
              (!('previousStatus' in data) ||
               data.previousStatus == null ||
               (data.previousStatus is string &&
                data.previousStatus in [
                  'wishlist', 'applied', 'screening', 'interviewing',
-                 'offer', 'accepted', 'rejected', 'archived'
+                 'offer', 'accepted', 'on_hold', 'rejected', 'archived'
                ])) &&
              (!('id' in data) ||
               (data.id is string &&
@@ -609,7 +609,7 @@ service cloud.firestore {
               incoming.status is string &&
               incoming.status in [
                 'wishlist', 'applied', 'screening', 'interviewing',
-                'offer', 'accepted', 'rejected', 'archived', 'deleted'
+                'offer', 'accepted', 'on_hold', 'rejected', 'archived', 'deleted'
               ]) &&
              (!changed.hasAny(['previousStatus']) ||
               !('previousStatus' in incoming) ||
@@ -617,7 +617,7 @@ service cloud.firestore {
               (incoming.previousStatus is string &&
                incoming.previousStatus in [
                  'wishlist', 'applied', 'screening', 'interviewing',
-                 'offer', 'accepted', 'rejected', 'archived'
+                 'offer', 'accepted', 'on_hold', 'rejected', 'archived'
                ])) &&
              (!changed.hasAny(['id']) ||
               !('id' in incoming) ||

@@ -17,6 +17,7 @@ export const SANKEY_STAGE_META = {
     wishlist_entry: { label: 'Saved in Wishlist', lines: ['Saved in', 'Wishlist'], shortLabel: 'Wishlist', color: '#9DA7AE' },
     progressed: { label: 'Reached Screening / Interview', lines: ['Reached Screening', '& Interview'], shortLabel: 'Progressed', color: '#0ea5e9' },
     applied_active: { label: 'Awaiting Reply (Applied)', lines: ['Awaiting Reply', '(Applied)'], shortLabel: 'Applied', color: '#6B7E67' },
+    on_hold_paused: { label: 'On Hold (Paused)', lines: ['On Hold', '(Paused)'], shortLabel: 'On Hold', color: '#f59e0b' },
     rejected_early: { label: 'Rejected (Resume Screen)', lines: ['Rejected', '(Resume Screen)'], color: '#ef4444' },
     archived_early: { label: 'Archived / No Response', lines: ['Archived', '(No Response)'], color: '#94a3b8' },
     wishlist_active: { label: 'Active Wishlist', lines: ['Active', 'Wishlist'], shortLabel: 'Wishlist', color: '#9DA7AE' },
@@ -37,6 +38,7 @@ export const SANKEY_STAGE_META = {
     stage_interviewing: { label: 'Interviewing', lines: ['Interviewing'], shortLabel: 'Interviewing', color: '#D4A373', boardStage: 'interviewing' },
     stage_offer: { label: 'Offer', lines: ['Offer'], shortLabel: 'Offer', color: '#10b981', boardStage: 'offer' },
     stage_accepted: { label: 'Accepted', lines: ['Accepted'], shortLabel: 'Accepted', color: '#22c55e', boardStage: 'accepted' },
+    stage_on_hold: { label: 'On Hold', lines: ['On Hold'], shortLabel: 'On Hold', color: '#f59e0b', boardStage: 'on_hold' },
     stage_rejected: { label: 'Rejected', lines: ['Rejected'], shortLabel: 'Rejected', color: '#ef4444', boardStage: 'rejected' },
     stage_archived: { label: 'Archived', lines: ['Archived'], shortLabel: 'Archived', color: '#94a3b8', boardStage: 'archived' }
 };
@@ -160,6 +162,8 @@ export function classifyJobProgression(job) {
         funnelCategory = 'screening_active';
     } else if (reachedScreening && (status === 'rejected' || status === 'archived')) {
         funnelCategory = 'screening_closed';
+    } else if (status === 'on_hold') {
+        funnelCategory = 'on_hold_paused';
     } else if (status === 'rejected') {
         funnelCategory = 'rejected_early';
     } else if (status === 'archived') {
@@ -204,6 +208,7 @@ export function calculatePipelineStats(jobs, options = {}) {
         appliedActiveCount: 0,
         screeningActiveCount: 0,
         interviewActiveCount: 0,
+        onHoldCount: 0,
         rejectedTotalCount: 0,
         rejectedEarlyCount: 0,
         screeningClosedCount: 0,
@@ -220,6 +225,7 @@ export function calculatePipelineStats(jobs, options = {}) {
         interviewing: [],
         offer: [],
         accepted: [],
+        on_hold: [],
         rejected: [],
         archived: []
     };
@@ -250,6 +256,7 @@ export function calculatePipelineStats(jobs, options = {}) {
         if (c.currentStatus === 'screening') counts.screeningActiveCount++;
         if (c.currentStatus === 'interviewing') counts.interviewActiveCount++;
         if (c.currentStatus === 'offer') counts.offerPendingCount++;
+        if (c.currentStatus === 'on_hold') counts.onHoldCount++;
         if (c.currentStatus === 'rejected') counts.rejectedTotalCount++;
         if (c.currentStatus === 'archived') counts.archivedTotalCount++;
 
@@ -456,6 +463,7 @@ export function buildJobSankeyData(jobs, options = {}) {
         wishlist_entry: [],
         progressed: [],
         applied_active: [],
+        on_hold_paused: [],
         rejected_early: [],
         archived_early: [],
         wishlist_active: [],
@@ -500,6 +508,8 @@ export function buildJobSankeyData(jobs, options = {}) {
                 }
             } else if (c.funnelCategory === 'applied_active') {
                 buckets.applied_active.push(job);
+            } else if (c.funnelCategory === 'on_hold_paused') {
+                buckets.on_hold_paused.push(job);
             } else if (c.funnelCategory === 'rejected_early') {
                 buckets.rejected_early.push(job);
             } else if (c.funnelCategory === 'archived_early') {
@@ -569,7 +579,7 @@ export function buildJobSankeyData(jobs, options = {}) {
         }
 
         // Group submitted jobs by their current status
-        const statusOrder = ['accepted', 'offer', 'interviewing', 'screening', 'applied', 'rejected', 'archived'];
+        const statusOrder = ['accepted', 'offer', 'interviewing', 'screening', 'applied', 'on_hold', 'rejected', 'archived'];
         for (const st of statusOrder) {
             const list = buckets.submitted.filter(j => j.status === st);
             if (list.length > 0) {
@@ -603,9 +613,10 @@ export function buildJobSankeyData(jobs, options = {}) {
         ensureNode('submitted', 0, buckets.submitted);
         ensureNode('wishlist_entry', 0, buckets.wishlist_entry);
 
-        // Column 1: Application Triage (Progressed vs Awaiting vs Rejected vs Archived)
+        // Column 1: Application Triage (Progressed vs Awaiting vs On Hold vs Rejected vs Archived)
         ensureNode('progressed', 1, buckets.progressed, { boardStage: 'screening' });
         ensureNode('applied_active', 1, buckets.applied_active, { boardStage: 'applied' });
+        ensureNode('on_hold_paused', 1, buckets.on_hold_paused, { boardStage: 'on_hold' });
         ensureNode('rejected_early', 1, buckets.rejected_early, { boardStage: 'rejected' });
         ensureNode('archived_early', 1, buckets.archived_early, { boardStage: 'archived' });
         ensureNode('wishlist_active', 1, buckets.wishlist_active, { boardStage: 'wishlist' });
@@ -613,6 +624,7 @@ export function buildJobSankeyData(jobs, options = {}) {
 
         addLink('submitted', 'progressed', buckets.progressed);
         addLink('submitted', 'applied_active', buckets.applied_active);
+        addLink('submitted', 'on_hold_paused', buckets.on_hold_paused);
         addLink('submitted', 'rejected_early', buckets.rejected_early);
         addLink('submitted', 'archived_early', buckets.archived_early);
         addLink('wishlist_entry', 'wishlist_active', buckets.wishlist_active);

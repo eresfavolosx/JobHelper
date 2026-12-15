@@ -300,4 +300,31 @@ describe('gantt-utils — Job Search Application Gantt & Pipeline Velocity Insig
         const emptyMarkdown = formatGanttInsightsMarkdown({ totalTracked: 0 });
         assert.ok(emptyMarkdown.includes('No active applications'));
     });
+
+    test('supports on_hold stage metadata, processing, and insights without falling back to wishlist', () => {
+        assert.ok(GANTT_STAGE_META.on_hold, 'GANTT_STAGE_META should define on_hold');
+        assert.equal(GANTT_STAGE_META.on_hold.label, 'On Hold');
+        assert.equal(GANTT_STAGE_META.on_hold.color, '#f59e0b');
+
+        const onHoldJob = {
+            id: 'job-on-hold',
+            company: 'Cloudflare',
+            role: 'Principal Engineer',
+            status: 'on_hold',
+            appliedAt: '2026-10-20T10:00:00Z',
+            createdAt: '2026-10-20T10:00:00Z'
+        };
+
+        const item = processJobGanttItem(onHoldJob, fixedNowMs);
+        assert.ok(item);
+        assert.equal(item.status, 'on_hold');
+        assert.equal(item.stageLabel, 'On Hold');
+        assert.equal(item.stageColor, '#f59e0b');
+
+        const insights = calculateGanttInsights([item], fixedNowMs);
+        assert.equal(insights.totalTracked, 1);
+        const onHoldStage = insights.stageDistribution.find(s => s.stage === 'on_hold' || s.id === 'on_hold');
+        assert.ok(onHoldStage, 'stageDistribution should include on_hold');
+        assert.equal(onHoldStage.count, 1);
+    });
 });

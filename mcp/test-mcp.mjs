@@ -289,3 +289,19 @@ test('a repeated known posting stops before the MCP write', async () => {
     await instance.addJob({url:posting+'2'});
     assert.equal(writes, 1);
 });
+
+
+test('new MCP roles use date-based cycle membership and preserve On Hold', async () => {
+    const { JobDatabase } = await import('./server.js');
+    const { filterJobsByCycle } = await import('../src/lib/cycle-utils.js');
+    const instance = new JobDatabase();
+    await instance.initPromise;
+    instance.db = null;
+    instance.restCreateJob = async (id, job) => job;
+    const result = await instance.addJob({company:'Example',role:'Analyst',status:'on_hold'});
+    assert.equal(result.status, 'on_hold');
+    assert.equal(result.cycleId, undefined);
+    assert.equal(filterJobsByCycle([result], [], 'active').length,1);
+    await assert.rejects(instance.addJob({status:'invalid'}), /Invalid application status/);
+    assert.equal((await instance.addJob({cycleId:'example'})).cycleId, 'example');
+});

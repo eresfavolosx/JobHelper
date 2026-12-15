@@ -79,7 +79,7 @@ function UrlListener() {
             const company = cleanIncomingText(searchParams.get('company'));
             const rawUrl = searchParams.get('url');
             const rawStatus = searchParams.get('status') || 'wishlist';
-            const validStatuses = ['wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'rejected'];
+            const validStatuses = ['wishlist', 'applied', 'screening', 'interviewing', 'offer', 'accepted', 'on_hold', 'rejected'];
             const status = validStatuses.includes(rawStatus) ? rawStatus : 'wishlist';
             const salary = cleanIncomingText(searchParams.get('salary'));
             const location = cleanIncomingText(searchParams.get('location'));

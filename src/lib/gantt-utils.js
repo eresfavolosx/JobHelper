@@ -66,6 +66,15 @@ export const GANTT_STAGE_META = {
         border: '#22c55e',
         isTerminal: true
     },
+    on_hold: {
+        id: 'on_hold',
+        label: 'On Hold',
+        shortLabel: 'On Hold',
+        color: '#f59e0b',
+        bg: 'rgba(245, 158, 11, 0.22)',
+        border: '#f59e0b',
+        isTerminal: false
+    },
     rejected: {
         id: 'rejected',
         label: 'Rejected',
@@ -149,7 +158,7 @@ export function processJobGanttItem(job, nowMs = Date.now()) {
     const meta = GANTT_STAGE_META[status];
     const previousStatus = job.previousStatus || null;
     const isTerminal = meta.isTerminal;
-    const isActive = !isTerminal && status !== 'wishlist';
+    const isActive = !isTerminal && status !== 'wishlist' && status !== 'on_hold';
 
     // 1. Establish start date
     const rawStart = job.appliedAt || job.dateAdded || job.createdAt || job.pubDate;
@@ -207,7 +216,7 @@ export function processJobGanttItem(job, nowMs = Date.now()) {
     let alertType = 'healthy';
     let isAlert = false;
     let alertDays = daysSinceActivity;
-    let alertLabel = 'Active & Healthy';
+    let alertLabel = status === 'on_hold' ? 'On Hold (Paused)' : 'Active & Healthy';
 
     if (isActive) {
         if (daysSinceActivity >= 10) {
@@ -293,6 +302,7 @@ export function processJobGanttItem(job, nowMs = Date.now()) {
         role: job.role || job.title || 'Untitled Role',
         status,
         previousStatus,
+        meta,
         stageLabel: meta.label,
         shortStageLabel: meta.shortLabel,
         stageColor: meta.color,
@@ -330,6 +340,7 @@ export function calculateGanttInsights(ganttItems) {
         return {
             totalTracked: 0,
             activeCount: 0,
+            onHoldCount: 0,
             resolvedCount: 0,
             wishlistCount: 0,
             ghostAlertCount: 0,
@@ -346,7 +357,8 @@ export function calculateGanttInsights(ganttItems) {
                 applied: 0,
                 screening: 0,
                 interviewing: 0,
-                offer: 0
+                offer: 0,
+                on_hold: 0
             },
             stageDistribution: [],
             alertsList: [],
@@ -361,6 +373,7 @@ export function calculateGanttInsights(ganttItems) {
     }
 
     let activeCount = 0;
+    let onHoldCount = 0;
     let resolvedCount = 0;
     let wishlistCount = 0;
     let ghostAlertCount = 0;
@@ -380,6 +393,7 @@ export function calculateGanttInsights(ganttItems) {
         interviewing: [],
         offer: [],
         accepted: [],
+        on_hold: [],
         rejected: [],
         archived: []
     };
@@ -398,6 +412,10 @@ export function calculateGanttInsights(ganttItems) {
         if (item.status === 'wishlist') {
             wishlistCount++;
             continue;
+        }
+
+        if (item.status === 'on_hold') {
+            onHoldCount++;
         }
 
         if (item.isActive) {
@@ -441,7 +459,7 @@ export function calculateGanttInsights(ganttItems) {
         }
     }
 
-    const submittedCount = activeCount + resolvedCount;
+    const submittedCount = activeCount + resolvedCount + onHoldCount;
     const avgCycleDays = submittedCount > 0 ? Math.round((totalDurationSum / submittedCount) * 10) / 10 : 0;
     const avgActiveCycleDays = activeCount > 0 ? Math.round((activeDurationSum / activeCount) * 10) / 10 : 0;
     const avgResolvedCycleDays = resolvedCount > 0 ? Math.round((resolvedDurationSum / resolvedCount) * 10) / 10 : 0;
@@ -460,7 +478,8 @@ export function calculateGanttInsights(ganttItems) {
         applied: mean(stageDurations.applied),
         screening: mean(stageDurations.screening),
         interviewing: mean(stageDurations.interviewing),
-        offer: mean(stageDurations.offer)
+        offer: mean(stageDurations.offer),
+        on_hold: mean(stageDurations.on_hold)
     };
 
     // Stage Distribution Bars
@@ -492,6 +511,13 @@ export function calculateGanttInsights(ganttItems) {
             count: stageDurations.offer.length,
             avgDays: stageAverages.offer,
             color: GANTT_STAGE_META.offer.color
+        },
+        {
+            stage: 'on_hold',
+            label: 'On Hold',
+            count: stageDurations.on_hold.length,
+            avgDays: stageAverages.on_hold,
+            color: GANTT_STAGE_META.on_hold.color
         }
     ];
 
@@ -536,6 +562,7 @@ export function calculateGanttInsights(ganttItems) {
         totalTracked: ganttItems.length,
         submittedCount,
         activeCount,
+        onHoldCount,
         resolvedCount,
         wishlistCount,
         ghostAlertCount,

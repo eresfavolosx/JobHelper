@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { escapeCsvField } from './export-utils.js';
+import { escapeCsvField, exportAgentBriefing } from './export-utils.js';
 import { fetchJobsWithCoverage } from './job-service.js';
 import { getStoredGmailToken } from './gmail-service.js';
 
@@ -26,6 +26,50 @@ test('Export, Job Service, and Gmail Token Security Suite', async (t) => {
         assert.equal(escapeCsvField(' =IMPORTXML("x")'), `"' =IMPORTXML(""x"")"`);
         assert.equal(escapeCsvField('Senior Security Engineer'), '"Senior Security Engineer"');
         assert.equal(escapeCsvField(null), '""');
+    });
+
+    await t.test('exportAgentBriefing includes on_hold applications in the generated Markdown', async () => {
+        const prevWindow = globalThis.window;
+        const prevDocument = globalThis.document;
+        const prevCreateObjectURL = URL.createObjectURL;
+        const prevRevokeObjectURL = URL.revokeObjectURL;
+
+        let capturedBlob = null;
+        globalThis.window = {};
+        globalThis.document = {
+            createElement: () => ({ href: '', download: '', click() {} }),
+            body: { appendChild() {}, removeChild() {} }
+        };
+        URL.createObjectURL = (blob) => {
+            capturedBlob = blob;
+            return 'blob:mock-briefing';
+        };
+        URL.revokeObjectURL = () => {};
+
+        try {
+            exportAgentBriefing([
+                {
+                    id: 'oh-1',
+                    company: 'Cloudflare',
+                    role: 'Staff Security Engineer',
+                    status: 'on_hold',
+                    location: 'Remote',
+                    updatedAt: '2026-10-20T12:00:00Z'
+                }
+            ]);
+
+            assert.ok(capturedBlob, 'Expected exportAgentBriefing to create a downloadable Blob');
+            const markdown = await capturedBlob.text();
+            assert.ok(markdown.includes('Staff Security Engineer @ Cloudflare'));
+            assert.ok(markdown.includes('on_hold'));
+        } finally {
+            if (prevWindow === undefined) delete globalThis.window;
+            else globalThis.window = prevWindow;
+            if (prevDocument === undefined) delete globalThis.document;
+            else globalThis.document = prevDocument;
+            URL.createObjectURL = prevCreateObjectURL;
+            URL.revokeObjectURL = prevRevokeObjectURL;
+        }
     });
 
     await t.test('fetchJobsWithCoverage passes AbortSignal to fetch and filters keywords case-insensitively', async () => {

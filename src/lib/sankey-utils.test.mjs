@@ -145,4 +145,41 @@ describe('sankey-utils — Job Search Pipeline Sankey & Conversion Analytics', (
         assert.ok(md.includes('40%'));
         assert.ok(md.includes('20%'));
     });
+
+    test('supports on_hold jobs in progression classification, stats, and Sankey graphs', () => {
+        const onHoldJob = {
+            id: '14',
+            company: 'Cloudflare',
+            role: 'Staff Systems Engineer',
+            status: 'on_hold',
+            previousStatus: 'interviewing',
+            appliedAt: '2026-10-16T10:00:00Z',
+            dateAdded: '2026-10-16T10:00:00Z'
+        };
+
+        const prog = classifyJobProgression(onHoldJob);
+        assert.equal(prog.currentStatus, 'on_hold');
+        assert.equal(prog.isSubmitted, true);
+        assert.equal(prog.reachedScreening, true);
+        assert.equal(prog.reachedInterview, true);
+        assert.equal(prog.isAccepted, false);
+
+        const jobsWithOnHold = [...sampleJobs, onHoldJob];
+        const stats = calculatePipelineStats(jobsWithOnHold);
+        assert.equal(stats.totalTracked, 13);
+        assert.ok(Array.isArray(stats.byStatus.on_hold));
+        assert.equal(stats.byStatus.on_hold.length, 1);
+        assert.equal(stats.byStatus.on_hold[0].id, '14');
+
+        const directGraph = buildJobSankeyData(jobsWithOnHold, { mode: 'direct', width: 920, height: 420 });
+        const onHoldNode = directGraph.nodes.find(n => n.id === 'stage_on_hold');
+        assert.ok(onHoldNode, 'Direct Sankey graph should include stage_on_hold node');
+        assert.equal(onHoldNode.value, 1);
+        assert.equal(onHoldNode.color, '#f59e0b');
+
+        const funnelGraph = buildJobSankeyData(jobsWithOnHold, { mode: 'funnel', width: 920, height: 420 });
+        const submittedNode = funnelGraph.nodes.find(n => n.id === 'submitted');
+        const wishlistNode = funnelGraph.nodes.find(n => n.id === 'wishlist_entry');
+        assert.equal(submittedNode.value + wishlistNode.value, 13);
+    });
 });

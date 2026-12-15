@@ -18,6 +18,7 @@ const COLUMN_ACCENTS = {
     interviewing: '#D4A373',
     offer: '#10b981',
     accepted: '#22c55e',
+    on_hold: '#f59e0b',
     rejected: '#ef4444',
     archived: '#94a3b8',
     deleted: '#ef4444'

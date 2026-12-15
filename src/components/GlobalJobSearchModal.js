@@ -28,6 +28,7 @@ const STAGE_OPTIONS = [
     { id: 'interviewing', label: 'Interviewing', dot: '#D4A373' },
     { id: 'offer', label: 'Offer', dot: '#10b981' },
     { id: 'accepted', label: 'Accepted', dot: '#22c55e' },
+    { id: 'on_hold', label: 'On Hold', dot: '#f59e0b' },
     { id: 'rejected', label: 'Rejected', dot: '#ef4444' },
     { id: 'archived', label: 'Archived', dot: '#94a3b8' }
 ];

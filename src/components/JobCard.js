@@ -51,6 +51,12 @@ const STAGE_META = {
         bg: 'rgba(34, 197, 94, 0.16)',
         border: 'rgba(34, 197, 94, 0.4)'
     },
+    on_hold: {
+        label: 'On Hold',
+        dot: '#f59e0b',
+        bg: 'rgba(245, 158, 11, 0.14)',
+        border: 'rgba(245, 158, 11, 0.36)'
+    },
     rejected: {
         label: 'Rejected',
         dot: '#ef4444',
@@ -665,6 +671,7 @@ const JobCard = memo(function JobCard({ job, hasAiKey: hasAiKeyProp, isDeferred 
                         <option value="interviewing">Stage: Interviewing</option>
                         <option value="offer">Stage: Offer</option>
                         <option value="accepted">Stage: Accepted</option>
+                        <option value="on_hold">Stage: On Hold</option>
                         <option value="rejected">Stage: Rejected</option>
                         <option value="archived">Stage: Archived</option>
                         {job.status === 'deleted' && <option value="deleted">Stage: Deleted</option>}

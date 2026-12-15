@@ -122,13 +122,13 @@ export function exportAgentBriefing(jobs = []) {
         byStatus[st].push(job);
     });
 
-    const statusOrder = ['offer', 'interviewing', 'screening', 'applied', 'wishlist', 'rejected'];
+    const statusOrder = ['accepted', 'offer', 'interviewing', 'screening', 'applied', 'on_hold', 'wishlist', 'rejected'];
 
     statusOrder.forEach(statusKey => {
         const list = byStatus[statusKey] || [];
         if (list.length === 0) return;
 
-        md += `## Stage: ${statusKey.toUpperCase()} (${list.length})\n\n`;
+        md += `## Stage: ${statusKey.replace(/_/g, ' ').toUpperCase()} (${list.length})\n\n`;
         list.forEach(job => {
             const refDate = job.updatedAt || job.appliedAt || job.createdAt || job.dateAdded;
             let daysAgo = 'Unknown';
