@@ -1,0 +1,14 @@
+services:
+  connector:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/novujobs-tunnel-token"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 160m
+    volumes:
+      - ${TUNNEL_TOKEN_PATH:-./tunnel-secrets/connector-token}:/run/novujobs-tunnel-token:ro
+networks:
+  default:
+    name: novujobs-private

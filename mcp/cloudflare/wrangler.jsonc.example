@@ -1,0 +1,25 @@
+{
+  "name": "novujobs-mcp",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "routes": [
+    {
+      "pattern": "jobs-mcp.novu.works/*",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "PUBLIC_ORIGIN": "https://jobs-mcp.novu.works"
+  },
+  "vpc_services": [
+    {
+      "binding": "NOVUJOBS_SERVICE",
+      "service_id": "<CLOUDFLARE_VPC_SERVICE_ID>"
+    }
+  ]
+}
