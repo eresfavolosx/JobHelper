@@ -8,7 +8,7 @@
     "build": "node scripts/package-extension.js && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "NODE_ENV=test node --test 'src/**/*.test.js' 'src/**/*.test.mjs' mcp/test-mcp.mjs"
+    "test": "NODE_ENV=test node --test 'src/**/*.test.js' 'src/**/*.test.mjs' mcp/test-mcp.mjs mcp/test-http.mjs"
   },
   "engines": {
     "node": ">=22.15.0"
